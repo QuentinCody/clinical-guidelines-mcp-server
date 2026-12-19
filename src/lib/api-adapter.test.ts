@@ -68,4 +68,8 @@ describe("adapter provenance and capability", () => {
 		expect((await api({ method: "POST", path: "/cdc/schedule/all" })).status).toBe(405);
 		expect((await api({ method: "GET", path: "/uspstf/recommendations/not-a-record" })).status).toBe(404);
 	});
+	it("returns 400 on malformed percent-encoding instead of throwing URIError", async () => {
+		expect((await api({ method: "GET", path: "/uspstf/recommendations/%E0%A4%A" })).status).toBe(400);
+		expect((await api({ method: "GET", path: "/cdc/vaccines/100%" })).status).toBe(400);
+	});
 });

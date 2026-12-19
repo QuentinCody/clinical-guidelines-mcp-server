@@ -39,6 +39,15 @@ function errorResponse(message: string, status = 404): { status: number; data: u
 	return { status, data: { error: message } };
 }
 
+/** Decode a URL path segment safely; returns null on malformed percent-encoding. */
+function safeDecodeSegment(raw: string): string | null {
+	try {
+		return decodeURIComponent(raw);
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Handle USPSTF routes from static data.
  */
@@ -66,7 +75,9 @@ function handleUspstf(
 	// GET /uspstf/recommendations/{topic} — find by topic/id
 	const topicMatch = path.match(/^\/uspstf\/recommendations\/(.+)$/);
 	if (topicMatch) {
-		const matches = matchingUspstfRecommendations(decodeURIComponent(topicMatch[1]));
+		const decoded = safeDecodeSegment(topicMatch[1]);
+		if (decoded === null) return errorResponse(`Malformed recommendation identifier: ${topicMatch[1]}`, 400);
+		const matches = matchingUspstfRecommendations(decoded);
 		if (matches.length > 1) return { status: 409, data: {
 			error: "Ambiguous recommendation keyword; use an exact ID from /uspstf/recommendations",
 			candidates: matches.map(({ id, title, grade, population, ageRange }) => ({ id, title, grade, population, ageRange })),
@@ -169,7 +180,9 @@ function handleCdc(
 	// GET /cdc/vaccines/{id} — specific vaccine info
 	const vaccineMatch = path.match(/^\/cdc\/vaccines\/(.+)$/);
 	if (vaccineMatch) {
-		const matches = matchingVaccines(getAllVaccines(), decodeURIComponent(vaccineMatch[1]));
+		const decoded = safeDecodeSegment(vaccineMatch[1]);
+		if (decoded === null) return errorResponse(`Malformed vaccine identifier: ${vaccineMatch[1]}`, 400);
+		const matches = matchingVaccines(getAllVaccines(), decoded);
 		if (matches.length > 1) return { status: 409, data: {
 			error: "Ambiguous vaccine name; use an exact ID or abbreviation from /cdc/vaccines",
 			candidates: matches.map(({ id, name, abbreviation }) => ({ id, name, abbreviation })),
